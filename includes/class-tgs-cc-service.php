@@ -783,7 +783,9 @@ class TGS_CC_Service
             return null;
         }
         $calc = self::compute($rec, self::shift($rec['shift_id']));
+        $calc['updated_at'] = current_time('mysql');
         $wpdb->update(TGS_CC_DB::t('records'), $calc, array('record_id' => (int) $record_id));
+        do_action('tgs_cc_record_changed', (int) $record_id, 'recompute');
         return array_merge($rec, $calc);
     }
 
@@ -819,7 +821,9 @@ class TGS_CC_Service
                 }
             }
             if ($diff) {
+                $calc['updated_at'] = current_time('mysql');
                 $wpdb->update(TGS_CC_DB::t('records'), $calc, array('record_id' => (int) $r['record_id']));
+                do_action('tgs_cc_record_changed', (int) $r['record_id'], 'recompute');
                 $changed++;
             }
         }
@@ -838,6 +842,10 @@ class TGS_CC_Service
             'ip' => self::client_ip(),
             'created_at' => current_time('mysql'),
         ));
+        // Báo cho plugin khác (cầu nối kế toán gửi lượt chấm sang nhân sự): một dòng chấm công vừa đổi. Dòng đã xoá báo riêng ở admin_delete_record.
+        if ((int) $record_id > 0 && $action !== 'admin_delete') {
+            do_action('tgs_cc_record_changed', (int) $record_id, (string) $action);
+        }
     }
 
     public static function record_logs($record_id)
@@ -1054,6 +1062,7 @@ class TGS_CC_Service
             return self::lock_error($rec['work_date']);
         }
         $wpdb->delete(TGS_CC_DB::t('records'), array('record_id' => (int) $record_id));
+        do_action('tgs_cc_record_deleted', $rec);
         self::log($record_id, $rec['user_id'], 'admin_delete', array('vao' => $rec['check_in_at'], 'ra' => $rec['check_out_at'], 'nghi' => $rec['leave_type']));
         return true;
     }
